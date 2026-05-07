@@ -1,0 +1,95 @@
+name: edusync_microservices
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: edusync
+      POSTGRES_USER: edusync
+      POSTGRES_PASSWORD: edusync
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edusync -d edusync"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: auth-service
+    environment:
+      DATABASE_URL: postgresql://edusync:edusync@db:5432/edusync
+    depends_on:
+      db:
+        condition: service_healthy
+
+  course-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: course-service
+    environment:
+      DATABASE_URL: postgresql://edusync:edusync@db:5432/edusync
+    volumes:
+      - backend_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  task-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: task-service
+    environment:
+      DATABASE_URL: postgresql://edusync:edusync@db:5432/edusync
+    volumes:
+      - backend_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  comm-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: comm-service
+    environment:
+      DATABASE_URL: postgresql://edusync:edusync@db:5432/edusync
+    depends_on:
+      db:
+        condition: service_healthy
+
+  gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - auth-service
+      - course-service
+      - task-service
+      - comm-service
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_URL: http://localhost:8000
+    ports:
+      - "5173:80"
+    depends_on:
+      - gateway
+
+volumes:
+  pgdata:
+  backend_uploads:

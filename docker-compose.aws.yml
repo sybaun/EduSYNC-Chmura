@@ -1,0 +1,110 @@
+name: edusync_aws
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-edusync}
+      POSTGRES_USER: ${POSTGRES_USER:-edusync}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-edusync} -d ${POSTGRES_DB:-edusync}"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: auth-service
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-edusync}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-edusync}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      TOKEN_TTL_SECONDS: ${TOKEN_TTL_SECONDS:-86400}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  course-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: course-service
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-edusync}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-edusync}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      TOKEN_TTL_SECONDS: ${TOKEN_TTL_SECONDS:-86400}
+    volumes:
+      - backend_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  task-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: task-service
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-edusync}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-edusync}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      TOKEN_TTL_SECONDS: ${TOKEN_TTL_SECONDS:-86400}
+    volumes:
+      - backend_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  comm-service:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: comm-service
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-edusync}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-edusync}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      TOKEN_TTL_SECONDS: ${TOKEN_TTL_SECONDS:-86400}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    expose:
+      - "8000"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - auth-service
+      - course-service
+      - task-service
+      - comm-service
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend.aws
+      args:
+        VITE_API_URL: ""
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - gateway
+
+volumes:
+  pgdata:
+  backend_uploads:

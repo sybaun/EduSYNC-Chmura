@@ -1,0 +1,15 @@
+[Unit]
+Description=EduSync Docker Compose app
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/home/ec2-user/edusync
+ExecStart=/usr/bin/docker compose --env-file .env -f docker-compose.aws.yml up -d
+ExecStop=/usr/bin/docker compose --env-file .env -f docker-compose.aws.yml down
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,22 @@
+{
+  "name": "edusync-poc",
+  "version": "1.0.3",
+  "private": true,
+  "description": "EduSync - Proof of Concept - Nowoczesna platforma edukacyjna klasy LMS",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "dev:backend": "cd backend && uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
+    "dev:full": "concurrently \"npm run dev\" \"npm run dev:backend\""
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.2.1",
+    "vite": "^5.1.0",
+    "concurrently": "^8.2.2"
+  }
+}
